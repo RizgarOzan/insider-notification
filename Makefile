@@ -1,7 +1,7 @@
 # Tests need a Postgres. `make test` starts one in docker; or set TEST_DATABASE_URL yourself.
 TEST_DB ?= postgres://notif:notif@localhost:5433/notif_test?sslmode=disable
 
-.PHONY: up test test-db lint run
+.PHONY: up test test-db lint run crash-proof
 up:
 	docker compose up --build
 
@@ -16,3 +16,6 @@ test: test-db
 lint:
 	go vet ./...
 	test -z "$$(gofmt -l .)"
+
+crash-proof: test-db
+	CRASH_PROOF=1 REQUIRE_DB=1 TEST_DATABASE_URL="$(TEST_DB)" go test -count=1 -v -timeout 20m -run TestCrashProof ./internal/itest
