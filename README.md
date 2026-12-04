@@ -1,8 +1,23 @@
 # Notification service
 
+[![ci](https://github.com/RizgarOzan/insider-notification/actions/workflows/ci.yml/badge.svg)](https://github.com/RizgarOzan/insider-notification/actions/workflows/ci.yml)
+[![e2e](https://github.com/RizgarOzan/insider-notification/actions/workflows/e2e.yml/badge.svg)](https://github.com/RizgarOzan/insider-notification/actions/workflows/e2e.yml)
+![Go](https://img.shields.io/badge/Go-service-00ADD8) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
+
 A small Go service that accepts SMS, email and push notifications over HTTP, queues them in Postgres and delivers them through an external provider with retries, per-channel rate limiting and priorities.
 
 I built it as the take-home case for the Insider One Golang role. The brief asks for something that survives a flash sale, so most of the design is about what happens when things go wrong: a worker dies mid-send, the provider has a bad minute, a client retries a request.
+
+## At a glance
+
+- **Delivery:** at least once, with `5s * 2^n` backoff plus jitter, 8 attempts, and 4xx treated as permanent.
+- **Throughput control:** one token bucket per channel at 100 per second; a provider 429 pauses that channel for `Retry-After`.
+- **Crash safety:** `SELECT ... FOR UPDATE SKIP LOCKED` claims with a 30 second lease; a reaper returns rows from dead workers.
+- **Idempotency:** optional `Idempotency-Key`, same key and same body replays the original response.
+- **Measured:** 1000 SMS in one batch were all `sent` in 10.5 s against a healthy mock provider, and all 1000 were still `sent` in about 40 s against a mock failing 20% of requests ([Measurements](#measurements)).
+- **Checked on every push:** CI runs the tests, `docker compose up`, the curl smoke script and the benchmark.
+- **Known limits are written down:** see [Known limits](#known-limits).
 
 ## Run it
 
