@@ -140,6 +140,10 @@ Logs are JSON through `log/slog`. Each request gets an `X-Correlation-ID` (yours
 
 To reproduce the healthy-provider number against a running `docker compose up --build`: `scripts/bench.sh` (needs `curl`, `jq`, `bc`). It prints the accept time and the time until all 1000 are `sent`; the channel limit means it cannot be under 10 s. `scripts/smoke.sh` runs the curl examples above and checks the answers. CI runs both.
 
+## Crash-safety evidence
+
+Workers were killed with SIGKILL mid-send in 10 runs of 2000 messages against a real Postgres: nothing was lost, and recovery added about 5% duplicate provider requests, because delivery is at least once. The notification id travels as `Idempotency-Key`, which removes the duplicates only when the provider honours it (the test shows this with a simulated provider; the case's webhook.site stand-in does not). Client-side retries with an `Idempotency-Key` created 500 rows for 1000 requests, and an 8 s run of `429`s reached the provider only 4 times and spent no attempts. Method, numbers and limits are in [docs/crash-safety.md](docs/crash-safety.md); `make crash-proof` reproduces them. These runs used a local Postgres 16 and no Docker.
+
 ## Layout
 
 ```
